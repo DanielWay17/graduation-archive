@@ -23,14 +23,17 @@ test("a visitor uploads JPEG, rotated JPEG, PNG and HEIC photos", async ({ page 
   const tag = `E2E ${info.project.name}`;
   await page.goto("/upload");
 
-  await page.locator('input[type="file"]').setInputFiles([
+  // The picker is enabled once the page's script has loaded; files chosen earlier would be ignored.
+  const picker = page.locator('input[type="file"]');
+  await expect(picker).toBeEnabled();
+  await picker.setInputFiles([
     { name: "landscape.jpg", mimeType: "image/jpeg", buffer: unique(fixture("landscape.jpg"), "jpeg", tag) },
     { name: "IMG_0001.JPG", mimeType: "image/jpeg", buffer: unique(fixture("portrait-exif6.jpg"), "jpeg", tag) },
     { name: "screenshot.png", mimeType: "image/png", buffer: unique(fixture("screenshot.png"), "png", tag) },
     { name: "IMG_0002.HEIC", mimeType: "image/heic", buffer: unique(fixture("iphone.heic"), "heic", tag) },
   ]);
 
-  // The button appears once the page has started up and read the files.
+  // The button appears once the page has read the files.
   const upload = page.getByRole("button", { name: "Upload 4 photos" });
   await expect(upload).toBeEnabled();
   await page.getByLabel(/Your name/).fill(tag);

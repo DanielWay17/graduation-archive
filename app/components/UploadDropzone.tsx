@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ACCEPT_ATTR } from "~/lib/image-rules";
 import { UploadIcon } from "./Icons";
 
@@ -7,11 +7,15 @@ export function UploadDropzone({ onFiles, disabled }: { onFiles: (files: File[])
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  // Until the page's script has loaded, a chosen file would be ignored, so the picker waits.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  const off = disabled || !ready;
 
   return (
     <div
       onDragOver={(e) => {
-        if (disabled) return;
+        if (off) return;
         e.preventDefault();
         setDragging(true);
       }}
@@ -19,11 +23,11 @@ export function UploadDropzone({ onFiles, disabled }: { onFiles: (files: File[])
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        if (!disabled && e.dataTransfer.files.length) onFiles(Array.from(e.dataTransfer.files));
+        if (!off && e.dataTransfer.files.length) onFiles(Array.from(e.dataTransfer.files));
       }}
       className={`relative rounded-xl border-2 border-dashed px-5 py-10 text-center transition-colors ${
         dragging ? "border-gold bg-card" : "border-ink-soft/40 bg-paper-2/60"
-      } ${disabled ? "opacity-60" : ""}`}
+      } ${off ? "opacity-60" : ""}`}
     >
       <UploadIcon size={34} className="mx-auto text-gold" />
       <p className="mt-3 text-lg font-medium text-ink-strong">
@@ -40,7 +44,7 @@ export function UploadDropzone({ onFiles, disabled }: { onFiles: (files: File[])
         type="file"
         accept={ACCEPT_ATTR}
         multiple
-        disabled={disabled}
+        disabled={off}
         className="sr-only"
         onChange={(e) => {
           if (e.target.files?.length) onFiles(Array.from(e.target.files));
