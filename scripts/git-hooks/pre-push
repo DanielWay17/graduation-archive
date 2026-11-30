@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fast local feedback: when `main` is pushed, run the type check and tests first.
 # If they fail, the push is stopped. Deploying is done by GitHub Actions after the push.
-# Installed by `npm run hooks:install`. Skip once with: SKIP_CHECKS=1 git push
+# Installed by `bun run hooks:install`. Skip once with: SKIP_CHECKS=1 git push
 set -e
 
 pushing_main=0
@@ -13,6 +13,6 @@ done
 [ "$pushing_main" = 1 ] || exit 0
 [ -n "$SKIP_CHECKS" ] && { echo "pre-push: SKIP_CHECKS is set, skipping checks."; exit 0; }
 
-echo "pre-push: running the type check and tests…"
-npm run typecheck
-npm test
+echo "pre-push: running the type check and unit tests…"
+bun run typecheck
+bun run test:unit

@@ -28,53 +28,68 @@ Uploads stop at `STORAGE_LIMIT_MB` (9,500 MB by default, set in `wrangler.jsonc`
 
 ## Run it locally
 
-Requires Node 20+.
+Requires [Bun](https://bun.sh) 1.4+ and Node 22+ (Wrangler and Vite run on Node; Bun installs packages and runs the scripts).
 
 ```bash
-npm install
+bun install
 cp .dev.vars.example .dev.vars      # then edit: set OWNER_PASSWORD and a long SESSION_SECRET
-npm run setup:local                 # creates the local database + 5 starter albums + sample placeholder photos
-npm run dev                         # http://localhost:5173
+bun run setup:local                 # creates the local database + 5 starter albums + sample placeholder photos
+bun run dev                         # http://localhost:5173
 ```
 
 The local database and photo storage are simulated on your computer (in `.wrangler/`), so no Cloudflare account is needed. The sample photos are labelled "Sample photo · replace me" and exist **only** locally.
 
-Checks: `npm run typecheck`, `npm test` (unit tests: metadata removal, formatting, file rules), and `npm run build`. The GitHub Actions workflow in `.github/workflows/ci.yml` runs all three on every push and pull request.
+## Tests
+
+| Command | What it checks |
+| --- | --- |
+| `bun run typecheck` | TypeScript types |
+| `bun run test` | Vitest: unit tests in Node (metadata removal, formatting, file rules, upload limits), then the photo-preparing code in Chromium, Firefox and WebKit (JPEG, PNG, rotated iPhone photos, HEIC, large photos) |
+| `bun run test:e2e` | Playwright: a visitor uploads JPEG, PNG and HEIC photos through the site on desktop Chrome, Firefox and Safari, an iPhone 15 and a Pixel 7, and the photos appear in the album |
+| `bun run build` | Production build |
+
+Use `bun run test`, not `bun test`: `bun test` starts Bun's own test runner instead of Vitest.
+
+The browser tests need the browsers once: `bun run browsers:install`. On Linux, WebKit also needs system libraries: `sudo bunx playwright install-deps webkit`.
+
+The end-to-end tests start their own dev server on port 5273 with an empty database in `.wrangler/e2e`, so they never touch your local preview data. Test photos live in `tests/fixtures/`.
+
+The GitHub Actions workflow in `.github/workflows/ci.yml` runs all of these on every push and pull request.
 
 ## Deploy to Cloudflare (free)
 
 You need a free Cloudflare account. Run all commands in this folder.
 
 ```bash
-npx wrangler login
+bunx wrangler login
 
 # 1. Create the database. Copy the printed database_id into wrangler.jsonc (d1_databases → database_id).
-npx wrangler d1 create graduation-archive
+bunx wrangler d1 create graduation-archive
 
 # 2. Create the photo bucket. (The first time, Cloudflare may ask you to enable R2 in the dashboard.)
-npx wrangler r2 bucket create graduation-archive-photos
+bunx wrangler r2 bucket create graduation-archive-photos
 
 # 3. Set the two secrets (you are prompted for each value).
-npx wrangler secret put OWNER_PASSWORD
-npx wrangler secret put SESSION_SECRET       # e.g. the output of: openssl rand -base64 48
+bunx wrangler secret put OWNER_PASSWORD
+bunx wrangler secret put SESSION_SECRET       # e.g. the output of: openssl rand -base64 48
 
 # 4. Create the tables and the 5 starter albums in the real database.
-npm run db:migrate:remote
+bun run db:migrate:remote
 
 # 5. Build and deploy.
-npm run deploy
+bun run deploy
 ```
 
 The site is then live at `https://graduation.<your-subdomain>.workers.dev` (the Worker `name` in `wrangler.jsonc`, then your account's workers.dev subdomain). To use your own domain, add it under Workers → your worker → Settings → Domains & Routes.
 
-Never run `npm run db:seed:local` with `--remote`: the sample photos are only for local previews.
+Never run `bun run db:seed:local` with `--remote`: the sample photos are only for local previews.
 
 ### Automatic deploys (CI/CD with GitHub Actions)
 
 `.github/workflows/ci.yml` does two things:
 
-- **CI**: every pull request into `main`, and every push to `main`, runs the type check, tests, and build. Branch protection on `main` requires this `check` to pass before a pull request can be merged.
-- **CD**: every push to `main` (including a merged pull request) applies new database migrations, deploys with `npm run deploy`, and confirms the live site answers. Pull requests never deploy.
+- **CI**: every pull request into `main`, and every push to `main`, runs the type check, the unit and browser tests, the end-to-end upload tests, and the build. Branch protection on `main` requires this `check` to pass before a pull request can be merged.
+- **CD**: every push to `main` (including a merged pull request) applies new database migrations, deploys with `bun run deploy`, and confirms the live site answers. Pull requests never deploy.
 
 It needs two repository secrets (GitHub → Settings → Secrets and variables → Actions):
 
@@ -83,7 +98,7 @@ It needs two repository secrets (GitHub → Settings → Secrets and variables �
 
 GitHub Actions is free for public repositories.
 
-Optional local check: `npm run hooks:install` adds a git pre-push hook that runs the type check and tests before a push to `main` (skip once with `SKIP_CHECKS=1 git push`).
+Optional local check: `bun run hooks:install` adds a git pre-push hook that runs the type check and unit tests before a push to `main` (skip once with `SKIP_CHECKS=1 git push`).
 
 ## Spam check (optional)
 
@@ -91,8 +106,8 @@ Cloudflare Turnstile is a free "are you a person?" widget. When it is on, a visi
 
 1. In the Cloudflare dashboard, open **Turnstile → Add widget**. Add your site's hostname (for example `graduation.<your-subdomain>.workers.dev`) and choose **Managed** mode.
 2. Paste the **Site Key** into `wrangler.jsonc` → `vars` → `TURNSTILE_SITE_KEY`.
-3. Save the **Secret Key** as a secret: `npx wrangler secret put TURNSTILE_SECRET_KEY`
-4. Deploy again: `npm run deploy`
+3. Save the **Secret Key** as a secret: `bunx wrangler secret put TURNSTILE_SECRET_KEY`
+4. Deploy again: `bun run deploy`
 
 To turn it off, set `TURNSTILE_SITE_KEY` back to `""` and deploy.
 
@@ -128,5 +143,5 @@ scripts/seed-local.sql     local-only placeholder photos
 ## Notes and limits
 
 - Favorites are saved in each visitor's browser (localStorage). They do not sync between devices.
-- HEIC photos (iPhone) upload from Safari. Chrome and Firefox cannot open HEIC, and they show a message asking for JPEG.
+- HEIC photos (the iPhone camera's default format) upload from every browser. When the browser cannot open HEIC itself, the page downloads a HEIC converter (libheif, about 3 MB) for that upload only.
 - Visitors can upload without signing in, as requested, so spam is possible. The rate limits cap it, the owner can delete any photo in `/admin`, and you can turn on the [spam check](#spam-check-optional).

@@ -15,3 +15,9 @@ worker-configuration.d.ts
 
 !.dev.vars.example
 !.env.example
+
+# Tests
+/test-results/
+/playwright-report/
+/blob-report/
+/.vitest/

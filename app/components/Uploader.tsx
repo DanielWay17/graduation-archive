@@ -52,7 +52,10 @@ export function Uploader({
   const ids = useId();
 
   useEffect(() => {
-    if (mode === "guest") setUploaderName(localStorage.getItem(NAME_KEY) ?? "");
+    if (mode !== "guest") return;
+    // Fill in the name saved last time, but never overwrite what the visitor already typed.
+    const saved = localStorage.getItem(NAME_KEY);
+    if (saved) setUploaderName((current) => current || saved);
   }, [mode]);
 
   // Release preview memory when leaving the page.
@@ -202,7 +205,16 @@ export function Uploader({
             <li key={item.key} className="paper-card overflow-hidden flex flex-col">
               <div className="relative aspect-[4/3] bg-paper-2">
                 {item.previewUrl ? (
-                  <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />
+                  <img
+                    src={item.previewUrl}
+                    alt=""
+                    className="h-full w-full object-cover"
+                    // Chrome and Firefox cannot show HEIC: fall back to the file name. The photo still uploads.
+                    onError={() => {
+                      URL.revokeObjectURL(item.previewUrl);
+                      update(item.key, { previewUrl: "" });
+                    }}
+                  />
                 ) : (
                   <div className="h-full grid place-items-center text-sm text-ink-soft px-4 text-center">{item.file.name}</div>
                 )}

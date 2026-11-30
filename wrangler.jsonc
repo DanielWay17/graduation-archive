@@ -6,7 +6,7 @@
  *   OWNER_PASSWORD  – the password for the owner area (/admin)
  *   SESSION_SECRET  – a long random string that signs the login cookie
  * Locally they live in `.dev.vars` (see `.dev.vars.example`).
- * In production: `npx wrangler secret put OWNER_PASSWORD` and `npx wrangler secret put SESSION_SECRET`.
+ * In production: `bunx wrangler secret put OWNER_PASSWORD` and `bunx wrangler secret put SESSION_SECRET`.
  */
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
@@ -23,14 +23,14 @@
 		// Photos all visitors together may upload per day.
 		"GUEST_UPLOADS_PER_DAY": "1000",
 		// Optional spam check (Cloudflare Turnstile). Leave empty to turn it off.
-		// To turn it on, paste the site key here and run: npx wrangler secret put TURNSTILE_SECRET_KEY
+		// To turn it on, paste the site key here and run: bunx wrangler secret put TURNSTILE_SECRET_KEY
 		"TURNSTILE_SITE_KEY": ""
 	},
 	"d1_databases": [
 		{
 			"binding": "DB",
 			"database_name": "graduation-archive",
-			// Replace with the id printed by `npx wrangler d1 create graduation-archive` before deploying.
+			// Replace with the id printed by `bunx wrangler d1 create graduation-archive` before deploying.
 			"database_id": "9db5eed0-4015-4b79-a0b5-4d0232c30962",
 			"migrations_dir": "migrations"
 		}
